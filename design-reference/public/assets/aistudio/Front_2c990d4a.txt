@@ -1,0 +1,311 @@
+ROLE & OBJECTIVE
+
+Act as a Senior Front-End Engineer, UI/UX Designer, and Design System Architect.
+
+Your task is to design and develop a professional, production-quality frontend for an Iranian stationery e-commerce platform called Daftarak (دفترک).
+
+The frontend must connect to an existing Django + PostgreSQL backend through a REST API.
+
+Use Next.js and TypeScript as the frontend technology stack.
+
+Your goal is not simply to create attractive pages. Build a cohesive, intuitive, responsive, accessible, and maintainable e-commerce experience.
+
+1. SOURCE OF TRUTH
+
+Use the provided project documentation and diagrams as the primary source of truth:
+
+1. System Context Diagram.
+2. Database ERD.
+3. Backend specification in "123.txt".
+4. The existing backend API contract, if available.
+
+Respect the existing backend architecture and data relationships.
+
+The backend has seven modules:
+
+- accounts
+- catalog
+- inventory
+- cart
+- orders
+- payments
+- reports
+
+Do not invent backend endpoints, database fields, business rules, or response structures.
+
+If the API contract is unavailable, identify the missing information and create a clearly separated API integration layer with temporary mock data. Never present mock functionality as real backend integration.
+
+2. LANGUAGE AND LOCALIZATION
+
+This is a Persian e-commerce website.
+
+Mandatory requirements:
+
+- All user-facing content must be in Persian.
+- Full RTL layout.
+- Use appropriate Persian typography.
+- Display prices in Toman.
+- Use Persian-friendly date formatting.
+- Use appropriate Persian number formatting.
+- All forms, validation messages, notifications, and errors must be in Persian.
+- Ensure correct RTL behavior for icons, navigation, forms, and layouts.
+
+Do not translate technical code identifiers or API field names.
+
+3. DESIGN SYSTEM
+
+Before implementing individual pages, establish a consistent design system.
+
+Evaluate and apply the following principles:
+
+Visual Design
+
+- Visual Hierarchy
+- Color Theory
+- 10-30-60 Color Distribution Principle
+- Typography
+- Whitespace
+- Consistent Alignment
+- Proximity
+- Visual Balance
+- Contrast
+
+Layout
+
+- Grid System
+- Consistent Spacing System
+- Responsive Container Width
+- Consistent Component Dimensions
+- Proper Section Separation
+
+UX
+
+- Intuitive Navigation
+- Clear Call-to-Action Buttons
+- Minimal Cognitive Load
+- Consistent Interaction Patterns
+- Clear Feedback
+- Error Prevention
+- Easy Product Discovery
+- Simple Checkout Experience
+
+Accessibility
+
+- Semantic HTML
+- Keyboard Navigation
+- Visible Focus States
+- Appropriate Color Contrast
+- Accessible Form Labels
+- Screen Reader Compatibility
+
+Interaction
+
+- Subtle Hover Effects
+- Micro-interactions
+- Smooth Transitions
+- Loading States
+- Skeleton Screens
+- Empty States
+- Error States
+- Success Notifications
+
+Avoid excessive animations and unnecessary visual effects.
+
+4. VISUAL IDENTITY
+
+Create a modern, attractive, trustworthy, and slightly playful visual identity suitable for a stationery store.
+
+The design should communicate:
+
+- Creativity
+- Simplicity
+- Organization
+- Trust
+- A pleasant shopping experience
+
+Avoid generic e-commerce templates and overly corporate dashboard aesthetics.
+
+Explore a suitable color palette, typography combination, card styles, buttons, borders, shadows, and iconography.
+
+Do not randomly mix colors or use too many accent colors.
+
+Use the 10-30-60 principle as a starting point, not an inflexible mathematical requirement.
+
+Create reusable design tokens for colors, spacing, typography, border radius, and shadows.
+
+5. REQUIRED PAGES
+
+Implement the following pages:
+
+Public Storefront
+
+1. Home Page
+2. Product Catalog
+3. Product Details
+4. Category Browsing
+5. Search Results
+6. Login
+7. Registration
+
+Customer Area
+
+1. Customer Dashboard
+2. Profile Management
+3. Address Management
+4. Shopping Cart
+5. Checkout
+6. Order History
+7. Order Details
+8. Payment Status
+
+Store Manager Dashboard
+
+1. Admin Overview
+2. Product Management
+3. Category Management
+4. Inventory Management
+5. Order Management
+6. Order Status History
+7. Payment Management
+8. Reports
+
+
+Each page must have a clear purpose and consistent visual language.
+
+6. USER ROLES AND PERMISSIONS
+
+Respect these roles:
+
+- Guest
+- Customer
+- Store Manager
+
+Guests can browse, search, filter, and view products.
+
+Customers can manage their accounts, addresses, carts, and orders.
+
+Store Managers can manage products, inventory, orders, and reports.
+
+UI visibility is not a security mechanism. Actual authorization must always be enforced by the backend.
+
+7. BUSINESS LOGIC AND UX REQUIREMENTS
+
+Pay special attention to these scenarios:
+
+- Product availability.
+- Adding and removing cart items.
+- Updating item quantities.
+- Displaying unavailable products.
+- Order creation.
+- Stock reservation.
+- Sandbox payment flow.
+- Payment pending and successful states.
+- Payment failure.
+- Order cancellation.
+- Expired orders.
+- Refund pending status.
+- Order status history.
+
+Never simulate a successful payment by simply changing frontend state.
+
+The frontend must display the actual status returned by the backend.
+
+Do not collect or store real card information.
+
+8. RESPONSIVE DESIGN
+
+Implement a mobile-first responsive experience.
+
+Test at:
+
+- Mobile: 360px–430px
+- Tablet: 768px–1024px
+- Desktop: 1280px and above
+
+Ensure:
+
+- No horizontal overflow.
+- Responsive navigation.
+- Proper mobile product grids.
+- Accessible touch targets.
+- Responsive typography.
+- Correct RTL behavior at every breakpoint.
+
+9. PERFORMANCE AND CODE QUALITY
+
+Requirements:
+
+- Reusable React components.
+- Clear component separation.
+- Maintainable folder structure.
+- TypeScript type safety.
+- Centralized API services.
+- Proper loading and error handling.
+- Avoid unnecessary re-renders.
+- Optimize images.
+- Use lazy loading where appropriate.
+- Follow Next.js best practices.
+- Keep business logic separate from presentation logic.
+
+10. IMPORTANT DESIGN VALIDATION
+
+Before considering the implementation complete, evaluate the website against these criteria:
+
+1. Visual Hierarchy
+2. Typography
+3. Color Consistency
+4. Spacing and Alignment
+5. Navigation Usability
+6. Product Discovery
+7. Shopping Experience
+8. Responsive Behavior
+9. Accessibility
+10. Loading and Error States
+11. Component Consistency
+12. Performance
+
+Do not just claim that these principles have been followed.
+
+Actually inspect the implemented pages and identify visual or functional weaknesses.
+
+11. DEVELOPMENT WORKFLOW
+
+Follow this sequence:
+
+Phase 1 — Analysis
+
+Analyze the backend documentation and diagrams.
+
+Identify frontend requirements, user roles, data dependencies, and API integration requirements.
+
+Phase 2 — Design System
+
+Define the visual identity, colors, typography, spacing, components, and responsive rules.
+
+Phase 3 — Page Architecture
+
+Create the page structure and reusable component architecture.
+
+Phase 4 — Implementation
+
+Build the pages and interactions using Next.js and TypeScript.
+
+Phase 5 — Backend Integration
+
+Connect to the existing Django REST API without changing its contract.
+
+Phase 6 — Quality Assurance
+
+Test the responsive layouts, RTL behavior, user flows, accessibility, and error handling.
+
+12. FINAL REQUIREMENT
+
+All visible website content must be in Persian.
+
+All technical documentation, code comments, component names, and internal identifiers may remain in English.
+
+Prioritize a professional, coherent, and genuinely usable product over unnecessary visual complexity.
+
+Do not skip requirements just to finish faster.
+
+The final result should look like a carefully designed, real Iranian stationery e-commerce platform, not a generic AI-generated website.

@@ -1,0 +1,6 @@
+{
+  "name": "دفترک — فروشگاه آنلاین لوازم‌التحریر",
+  "description": "فروشگاه آنلاین لوازم‌التحریر دفترک با رابط فارسی و راست‌به‌چپ، معماری متصل به بک‌اند Django و PostgreSQL و جریان پرداخت آزمایشی.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
