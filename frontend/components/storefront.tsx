@@ -89,7 +89,10 @@ function ProductCard({
   const [added, setAdded] = useState(false);
 
   function handlePointerMove(event: PointerEvent<HTMLElement>) {
-    if (event.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (
+      event.pointerType !== "mouse" ||
+      window.matchMedia("(hover: none), (prefers-reduced-motion: reduce)").matches
+    ) return;
     const bounds = event.currentTarget.getBoundingClientRect();
     const x = (event.clientX - bounds.left) / bounds.width - 0.5;
     const y = (event.clientY - bounds.top) / bounds.height - 0.5;
@@ -178,6 +181,8 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
   const [query, setQuery] = useState(initialQuery);
   const [searchFocused, setSearchFocused] = useState(false);
   const [categoryId, setCategoryId] = useState(0);
+  const [catalogSort, setCatalogSort] = useState("default");
+  const [catalogPage, setCatalogPage] = useState(1);
   const [toast, setToast] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -194,6 +199,36 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
   const cartTargetRef = useRef<HTMLAnchorElement>(null);
   const productVisualRef = useRef<HTMLDivElement>(null);
   const flySequence = useRef(0);
+  const heroTextRef = useRef<HTMLDivElement>(null);
+  const heroVisualRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (root !== "") return;
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (media.matches) return;
+
+    let frame = 0;
+    const updateParallax = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const hero = heroTextRef.current?.closest(".hero");
+        if (!hero) return;
+        const bounds = hero.getBoundingClientRect();
+        const progress = Math.max(0, Math.min(1, -bounds.top / Math.max(bounds.height, 1)));
+        if (heroTextRef.current) heroTextRef.current.style.transform = `translate3d(0, ${progress * 14}px, 0)`;
+        if (heroVisualRef.current) heroVisualRef.current.style.transform = `translate3d(0, ${progress * 32}px, 0)`;
+      });
+    };
+
+    window.addEventListener("scroll", updateParallax, { passive: true });
+    updateParallax();
+    return () => {
+      window.removeEventListener("scroll", updateParallax);
+      cancelAnimationFrame(frame);
+      if (heroTextRef.current) heroTextRef.current.style.transform = "";
+      if (heroVisualRef.current) heroVisualRef.current.style.transform = "";
+    };
+  }, [root]);
 
   useEffect(() => {
     let active = true;
@@ -217,6 +252,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
 
   useEffect(() => setQuery(initialQuery), [initialQuery]);
   useEffect(() => setCategoryId(initialCategory), [initialCategory]);
+  useEffect(() => setCatalogPage(1), [initialCategory, initialQuery, pathname]);
   useEffect(() => {
     setMobileMenuOpen(false);
     setQuickViewProduct(null);
@@ -268,8 +304,14 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
     if ((root === "catalog" || queryRoute) && normalizedQuery.length >= 2) {
       result = result.filter((item) => matchesSearch(item, normalizedQuery));
     }
+    if (catalogSort === "price_asc") result = [...result].sort((a, b) => a.price_irr - b.price_irr || a.id - b.id);
+    if (catalogSort === "price_desc") result = [...result].sort((a, b) => b.price_irr - a.price_irr || a.id - b.id);
+    if (catalogSort === "name") result = [...result].sort((a, b) => a.name.localeCompare(b.name, "fa"));
     return result;
-  }, [categoryId, normalizedQuery, products, queryRoute, root]);
+  }, [categoryId, catalogSort, normalizedQuery, products, queryRoute, root]);
+  const pageSize = 9;
+  const pageCount = Math.max(1, Math.ceil(visibleProducts.length / pageSize));
+  const pageProducts = visibleProducts.slice((catalogPage - 1) * pageSize, catalogPage * pageSize);
 
   function go(path: string) {
     setMobileMenuOpen(false);
@@ -471,7 +513,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
   const searchBox = (compact = false) => (
     <form className={`search-box ${compact ? "search-compact" : ""}`} onSubmit={submitSearch} role="search">
       <span aria-hidden="true">⌕</span>
-      <input value={query} onChange={(event) => setQuery(event.target.value)} onFocus={() => setSearchFocused(true)} onBlur={() => window.setTimeout(() => setSearchFocused(false), 150)} placeholder="دنبال چه چیزی می‌گردید؟" aria-label="جست‌وجوی کالا" />
+      <input value={query} onChange={(event) => { setQuery(event.target.value); setCatalogPage(1); }} onFocus={() => setSearchFocused(true)} onBlur={() => window.setTimeout(() => setSearchFocused(false), 150)} placeholder="دنبال چه چیزی می‌گردید؟" aria-label="جست‌وجوی کالا" />
       <button type="submit">جست‌وجو</button>
       {searchFocused && normalizedQuery.length >= 2 && suggestions.length > 0 && (
         <div className="suggestions">
@@ -491,8 +533,8 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
     content = (
       <>
         <section className="hero">
-          <div className="hero-copy"><span className="washi">دفتر کوچک ایده‌های بزرگ</span><h1>هر روز، با یک <em>صفحه‌ی تازه</em></h1><p>نوشت‌افزارهایی برای فکرهای رنگی، برنامه‌های تازه و لحظه‌هایی که ارزش ثبت‌کردن دارند.</p>{searchBox()}<div className="hero-actions"><Link href="/catalog" className="button button-primary">دیدن محصولات</Link><Link href="/categories" className="button button-quiet">دسته‌بندی‌ها ←</Link></div></div>
-          <div className="hero-art">
+          <div ref={heroTextRef} className="hero-copy"><span className="washi">دفتر کوچک ایده‌های بزرگ</span><h1>هر روز، با یک <em>صفحه‌ی تازه</em></h1><p>نوشت‌افزارهایی برای فکرهای رنگی، برنامه‌های تازه و لحظه‌هایی که ارزش ثبت‌کردن دارند.</p>{searchBox()}<div className="hero-actions"><Link href="/catalog" className="button button-primary">دیدن محصولات</Link><Link href="/categories" className="button button-quiet">دسته‌بندی‌ها ←</Link></div></div>
+          <div ref={heroVisualRef} className="hero-art">
             <div className="hero-photo-frame">
               <Image src="/images/hero-desk.jpg" alt="میز کار با دفتر و ابزار نوشتن" fill sizes="(max-width: 650px) 82vw, 450px" />
               <span className="hero-photo-wash" aria-hidden="true" />
@@ -502,14 +544,19 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
             <span className="hero-bookmark" aria-hidden="true">دفترک</span>
           </div>
         </section>
+        <section className="benefit-grid" aria-label="ویژگی‌های دفترک">
+          <article className="benefit-card"><span className="benefit-icon">▤</span><div><strong>اطلاعات واقعی کالا</strong><p>فهرست و جزئیات محصولات از API فروشگاه دریافت می‌شود.</p></div></article>
+          <article className="benefit-card"><span className="benefit-icon benefit-accent">✓</span><div><strong>بررسی سبد در سرور</strong><p>موجودی و مبلغ هنگام تغییر سبد و ثبت سفارش دوباره بررسی می‌شود.</p></div></article>
+          <article className="benefit-card"><span className="benefit-icon">↗</span><div><strong>پرداخت از مسیر درگاه</strong><p>نتیجه پرداخت از سرور خوانده می‌شود و موفقیت ساختگی نداریم.</p></div></article>
+        </section>
         <section className="page-section"><div className="section-title"><div><p className="eyebrow">انتخاب دفترک</p><h2>برای میز کار و خیال‌پردازی</h2></div><Link href="/catalog" className="text-link">همه‌ی کالاها ←</Link></div>{productGrid(products.slice(0, 4))}</section>
-        <section className="paper-band"><span className="round-mark">✳</span><div><h2>ایده‌هایت را روی کاغذ بیاور</h2><p>یک دفتر خوب، شروع یک مسیر تازه است.</p></div><Link href="/catalog" className="button button-light">انتخاب نوشت‌افزار</Link></section>
+        <section className="paper-band"><div className="paper-band-copy"><span className="washi">پالت کاغذ و جوهر</span><h2>میز کار مرتب، ذهن آرام‌تر برای نوشتن و برنامه‌ریزی</h2><p>از نوشت‌افزارهای موجود در فروشگاه، ابزار مناسب میز کارت را پیدا کن.</p><Link href="/catalog" className="button button-primary">ورود به فروشگاه</Link></div><div className="paper-note"><p className="eyebrow">یادداشت روز</p><strong>«هر ایده خوب با یک صفحه تمیز و یک قلم مطمئن شروع می‌شود.»</strong><span>● <i>●</i> ◦</span></div></section>
         <section className="page-section"><div className="section-title"><div><p className="eyebrow">گشت‌وگذار</p><h2>دسته‌بندی‌های محبوب</h2></div><Link href="/categories" className="text-link">همه‌ی دسته‌ها ←</Link></div><CategoryTiles categories={allCategories} go={go} /></section>
       </>
     );
   } else if (root === "catalog" || queryRoute) {
     const title = queryRoute ? "نتایج جست‌وجو" : "همه‌ی نوشت‌افزارها";
-    content = <section className="page-section">{pageTitle(title, queryRoute ? `جست‌وجو برای «${query}»` : "از میان محصولات فروشگاه انتخاب کنید.")}<div className="catalog-tools">{searchBox(true)}<select value={categoryId} onChange={(event) => setCategoryId(Number(event.target.value))} aria-label="فیلتر دسته‌بندی"><option value={0}>همه‌ی دسته‌ها</option>{allCategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>{normalizedQuery.length === 1 && <Notice>برای جست‌وجوی زنده، دست‌کم دو نویسه بنویسید.</Notice>}<p className="result-count">{visibleProducts.length.toLocaleString("fa-IR")} کالا</p>{productGrid(visibleProducts)}</section>;
+    content = <section className="page-section">{pageTitle(title, queryRoute ? `جست‌وجو برای «${query}»` : "از میان محصولات فروشگاه انتخاب کنید.")}<div className="catalog-tools">{searchBox(true)}<select value={categoryId} onChange={(event) => { setCategoryId(Number(event.target.value)); setCatalogPage(1); }} aria-label="فیلتر دسته‌بندی"><option value={0}>همه‌ی دسته‌ها</option>{allCategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><select value={catalogSort} onChange={(event) => { setCatalogSort(event.target.value); setCatalogPage(1); }} aria-label="مرتب‌سازی کالاها"><option value="default">ترتیب پیش‌فرض</option><option value="price_asc">ارزان‌ترین</option><option value="price_desc">گران‌ترین</option><option value="name">نام (الفبا)</option></select></div>{normalizedQuery.length === 1 && <Notice>برای جست‌وجوی زنده، دست‌کم دو نویسه بنویسید.</Notice>}<p className="result-count">{visibleProducts.length.toLocaleString("fa-IR")} کالا</p>{productGrid(pageProducts)}{pageCount > 1 && <nav className="pagination" aria-label="صفحه‌بندی محصولات"><button className="button button-quiet" disabled={catalogPage <= 1} onClick={() => setCatalogPage((page) => page - 1)}>قبلی</button><span>{catalogPage.toLocaleString("fa-IR")} / {pageCount.toLocaleString("fa-IR")}</span><button className="button button-quiet" disabled={catalogPage >= pageCount} onClick={() => setCatalogPage((page) => page + 1)}>بعدی</button></nav>}</section>;
   } else if (root === "categories") {
     content = <section className="page-section">{pageTitle("دسته‌بندی‌های دفترک", "کالاها بر اساس دسته‌بندی ثبت‌شده در سرور.")}<CategoryTiles categories={allCategories} go={go} /></section>;
   } else if (root === "products" && productId) {
@@ -671,63 +718,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
 }
 
 function CategoryTiles({ categories, go }: { categories: Array<{ id: number; name: string }>; go: (path: string) => void }) {
-  return categories.length ? <div className="category-grid">{categories.map((category, index) => <button key={category.id} className={`category-tile tint-${index % 4}`} onClick={() => go(`/catalog?category=${category.id}`)}><span className="category-symbol"><CategoryIllustration index={index} /></span><b>{category.name}</b><small>مشاهده‌ی کالاها ←</small></button>)}</div> : <div className="empty-panel">دسته‌بندی در دسترس نیست؛ فهرست کالاها را بررسی کنید.</div>;
-}
-
-function CategoryIllustration({ index }: { index: number }) {
-  const variant = index % 4;
-  return (
-    <svg viewBox="0 0 160 100" fill="none" aria-hidden="true">
-      <ellipse cx="80" cy="88" rx="54" ry="6" fill="#cbbfa9" opacity=".55" />
-      {variant === 0 && (
-        <>
-          <rect x="38" y="20" width="72" height="62" rx="5" fill="#fffdf8" stroke="#cbbfa9" transform="rotate(-5 38 20)" />
-          <path d="M47 36h48M45 47h50M43 58h36M41 69h44" stroke="#1f3a5f" strokeOpacity=".22" strokeWidth="2" strokeLinecap="round" />
-          <rect x="66" y="22" width="52" height="62" rx="5" fill="#1f3a5f" />
-          <path d="M76 37h30M76 47h30M76 57h22" stroke="#fffdf8" strokeOpacity=".82" strokeWidth="2" strokeLinecap="round" />
-          <path d="M108 22v62" stroke="#c2410c" strokeWidth="4" />
-        </>
-      )}
-      {variant === 1 && (
-        <>
-          <g transform="rotate(-27 65 51)">
-            <rect x="56" y="17" width="14" height="57" rx="6" fill="#1f3a5f" />
-            <path d="M56 19h14l-7-13z" fill="#c2410c" />
-            <path d="M56 63h14v8H56z" fill="#e9eff6" />
-          </g>
-          <g transform="rotate(22 92 50)">
-            <rect x="85" y="23" width="13" height="54" rx="6" fill="#c2410c" />
-            <path d="M85 25h13l-6.5-12z" fill="#162a46" />
-            <path d="M85 67h13v7H85z" fill="#fae9e1" />
-          </g>
-          <circle cx="112" cy="68" r="5" fill="#c2410c" opacity=".75" />
-        </>
-      )}
-      {variant === 2 && (
-        <>
-          <rect x="44" y="16" width="72" height="68" rx="7" fill="#fffdf8" stroke="#1f3a5f" strokeWidth="2" />
-          <path d="M44 31h72" stroke="#c2410c" strokeWidth="8" />
-          <path d="M59 12v13M101 12v13" stroke="#162a46" strokeWidth="4" strokeLinecap="round" />
-          <rect x="56" y="42" width="16" height="13" rx="3" fill="#e9eff6" />
-          <rect x="81" y="42" width="22" height="13" rx="3" fill="#fbece6" />
-          <path d="m60 66 5 5 9-11" stroke="#1f6b4e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M82 67h20" stroke="#1f3a5f" strokeOpacity=".3" strokeWidth="3" strokeLinecap="round" />
-        </>
-      )}
-      {variant === 3 && (
-        <>
-          <rect x="37" y="48" width="86" height="34" rx="7" fill="#1f3a5f" />
-          <rect x="44" y="55" width="51" height="20" rx="3" fill="#f2ece0" />
-          <rect x="100" y="55" width="16" height="20" rx="3" fill="#162a46" />
-          <g transform="rotate(-8 80 38)">
-            <rect x="52" y="30" width="62" height="12" rx="4" fill="#c2410c" />
-            <path d="M59 30v7M68 30v5M77 30v7M86 30v5M95 30v7M104 30v5" stroke="#fffdf8" strokeWidth="1.5" />
-          </g>
-          <path d="M105 57v-17c0-7 11-7 11 0v15c0 5-7 5-7 0V43" stroke="#fffdf8" strokeWidth="2.5" strokeLinecap="round" />
-        </>
-      )}
-    </svg>
-  );
+  return categories.length ? <div className="category-grid">{categories.map((category, index) => <button key={category.id} className={`category-tile tint-${index % 4}`} onClick={() => go(`/catalog?category=${category.id}`)}><span className="category-symbol"><ProductArt category={category.name} /></span><b>{category.name}</b><small>مشاهده‌ی کالاها ←</small></button>)}</div> : <div className="empty-panel">دسته‌بندی در دسترس نیست؛ فهرست کالاها را بررسی کنید.</div>;
 }
 
 function AuthForm({
