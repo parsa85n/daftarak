@@ -1,11 +1,13 @@
 "use client";
 
-import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, PointerEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api, ApiError, normalizePersianSearch, toman } from "@/api";
 import type { Cart, Order, Payment, Product, SalesReport, StockItem, User } from "@/types";
+import QuickViewModal from "@/components/quick-view-modal";
+import { AuthArt, ProductArt } from "@/components/product-art";
 
 const routeName: Record<string, string> = {
   "": "خانه",
@@ -41,28 +43,6 @@ function matchesSearch(product: Product, normalizedQuery: string): boolean {
   ).includes(normalizedQuery);
 }
 
-function Illustration({ small = false }: { small?: boolean }) {
-  return (
-    <svg className={small ? "stationery stationery-small" : "stationery"} viewBox="0 0 360 250" role="img" aria-label="تصویر دفتر و مداد">
-      <rect x="35" y="30" width="285" height="190" rx="28" fill="#e9eff6" />
-      <path d="M56 70h214M56 93h175M56 116h194M56 139h120" stroke="#1f3a5f" strokeOpacity=".13" strokeWidth="4" strokeLinecap="round" />
-      <g transform="rotate(-8 178 125)">
-        <rect x="106" y="40" width="120" height="160" rx="12" fill="#fffdf8" stroke="#1f3a5f" strokeWidth="5" />
-        <path d="M126 45v150" stroke="#c2410c" strokeWidth="5" />
-        <path d="M141 83h65M141 105h65M141 127h54M141 149h65" stroke="#1f3a5f" strokeOpacity=".19" strokeWidth="4" strokeLinecap="round" />
-        <path d="M143 63h48" stroke="#c2410c" strokeWidth="6" strokeLinecap="round" />
-      </g>
-      <g transform="rotate(24 274 116)">
-        <rect x="260" y="54" width="18" height="132" rx="8" fill="#c2410c" />
-        <path d="M260 56h18l-9-24z" fill="#1f3a5f" />
-        <path d="M260 164h18v12h-18z" fill="#fae5dc" />
-      </g>
-      <circle cx="299" cy="197" r="13" fill="#c2410c" />
-      <path d="m294 197 4 4 7-9" fill="none" stroke="#fffdf8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(false);
@@ -93,26 +73,83 @@ function Price({ rial }: { rial: number }) {
   return <span className="price">{toman(rial)} <small>تومان</small></span>;
 }
 
-function ProductCard({ product, onAdd }: { product: Product; onAdd: (id: number) => void }) {
+function ProductCard({
+  product,
+  onAdd,
+  onQuickView,
+}: {
+  product: Product;
+  onAdd: (id: number, source: HTMLElement | null, category: string, quantity?: number) => Promise<boolean>;
+  onQuickView: (product: Product) => void;
+}) {
+  const visualRef = useRef<HTMLDivElement>(null);
+  const [hovered, setHovered] = useState(false);
+  const [tilt, setTilt] = useState({ x: 0, y: 0 });
+  const [adding, setAdding] = useState(false);
+  const [added, setAdded] = useState(false);
+
+  function handlePointerMove(event: PointerEvent<HTMLElement>) {
+    if (event.pointerType !== "mouse" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const x = (event.clientX - bounds.left) / bounds.width - 0.5;
+    const y = (event.clientY - bounds.top) / bounds.height - 0.5;
+    setTilt({ x: y * -8, y: x * 8 });
+  }
+
+  async function handleAdd() {
+    if (adding) return;
+    setAdding(true);
+    try {
+      if (await onAdd(product.id, visualRef.current, product.category.name)) {
+        setAdded(true);
+        window.setTimeout(() => setAdded(false), 1600);
+      }
+    } finally {
+      setAdding(false);
+    }
+  }
+
   return (
     <Reveal className="product-card-wrap">
-      <article className="product-card">
-        <Link href={`/products/${product.id}`} className="product-image" aria-label={`جزئیات ${product.name}`}>
-          <Illustration small />
+      <article
+        className={`product-card${hovered ? " is-tilting" : ""}`}
+        onPointerEnter={(event) => { if (event.pointerType === "mouse") setHovered(true); }}
+        onPointerMove={handlePointerMove}
+        onPointerLeave={() => { setHovered(false); setTilt({ x: 0, y: 0 }); }}
+        style={hovered ? { transform: `perspective(900px) rotateX(${tilt.x}deg) rotateY(${tilt.y}deg) translateY(-8px)` } : undefined}
+      >
+        <div ref={visualRef} className="product-image">
+          <Link href={`/products/${product.id}`} className="product-visual-link" aria-label={`جزئیات ${product.name}`}>
+            <ProductArt category={product.category.name} />
+          </Link>
           <span className="image-stamp">{product.category.name}</span>
-        </Link>
+          <button type="button" className="quickview-trigger" onClick={() => onQuickView(product)}>
+            نمای سریع
+          </button>
+        </div>
         <div className="product-info">
-          <p className="eyebrow">{product.sku}</p>
+          <p className="eyebrow">{product.category.name}</p>
           <Link href={`/products/${product.id}`} className="product-title">{product.name}</Link>
-          <p className="product-description">{product.description || "جزئیات این محصول در توضیحات فروشگاه ثبت نشده است."}</p>
           <div className="product-bottom">
             <Price rial={product.price_irr} />
-            <button className="icon-button" onClick={() => onAdd(product.id)} aria-label={`افزودن ${product.name} به سبد`}>+</button>
+            <button className={`icon-button${added ? " is-added" : ""}`} onClick={() => void handleAdd()} disabled={adding} aria-label={`افزودن ${product.name} به سبد`}>
+              {added ? "✓" : adding ? "…" : "+"}
+            </button>
           </div>
         </div>
       </article>
     </Reveal>
   );
+}
+
+interface FlyingItem {
+  id: number;
+  left: number;
+  top: number;
+  deltaX: number;
+  deltaY: number;
+  category: string;
+  active: boolean;
 }
 
 function formatApiError(error: unknown): string {
@@ -134,6 +171,8 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
+  const [flyItems, setFlyItems] = useState<FlyingItem[]>([]);
   const [user, setUser] = useState<User | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
   const [query, setQuery] = useState(initialQuery);
@@ -152,6 +191,9 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
   const [profileMessage, setProfileMessage] = useState("");
   const [formMessage, setFormMessage] = useState("");
   const [formError, setFormError] = useState("");
+  const cartTargetRef = useRef<HTMLAnchorElement>(null);
+  const productVisualRef = useRef<HTMLDivElement>(null);
+  const flySequence = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -175,7 +217,10 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
 
   useEffect(() => setQuery(initialQuery), [initialQuery]);
   useEffect(() => setCategoryId(initialCategory), [initialCategory]);
-  useEffect(() => setMobileMenuOpen(false), [pathname]);
+  useEffect(() => {
+    setMobileMenuOpen(false);
+    setQuickViewProduct(null);
+  }, [pathname]);
   useEffect(() => {
     setError("");
     setFormError("");
@@ -232,19 +277,45 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
 
-  async function addToCart(id: number) {
+  function flyToCart(source: HTMLElement | null, category: string) {
+    const target = cartTargetRef.current;
+    if (!source || !target || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const from = source.getBoundingClientRect();
+    const to = target.getBoundingClientRect();
+    const id = ++flySequence.current;
+    setFlyItems((items) => [...items, {
+      id,
+      left: from.left + from.width / 2 - 28,
+      top: from.top + from.height / 2 - 28,
+      deltaX: to.left + to.width / 2 - (from.left + from.width / 2),
+      deltaY: to.top + to.height / 2 - (from.top + from.height / 2),
+      category,
+      active: false,
+    }]);
+    window.requestAnimationFrame(() => {
+      setFlyItems((items) => items.map((item) => item.id === id ? { ...item, active: true } : item));
+    });
+    window.setTimeout(() => {
+      setFlyItems((items) => items.filter((item) => item.id !== id));
+    }, 750);
+  }
+
+  async function addToCart(id: number, source: HTMLElement | null = null, category = "", quantity = 1): Promise<boolean> {
     if (!user) {
       setToast("برای افزودن کالا ابتدا وارد حساب شوید.");
       go("/login");
-      return;
+      return false;
     }
     setBusy(true);
     setError("");
     try {
-      setCart(await api.cart.add(id, 1));
+      setCart(await api.cart.add(id, quantity));
       setToast("به سبد خرید اضافه شد.");
+      flyToCart(source, category);
+      return true;
     } catch (reason) {
       setError(formatApiError(reason));
+      return false;
     } finally {
       setBusy(false);
     }
@@ -273,7 +344,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
     if (productsLoading) return <div className="empty-panel">در حال دریافت کالاها از سرور…</div>;
     if (productsError) return <Notice tone="error">{productsError}</Notice>;
     if (!items.length) return <div className="empty-panel">کالایی برای نمایش پیدا نشد.</div>;
-    return <div className="product-grid">{items.map((item) => <ProductCard key={item.id} product={item} onAdd={addToCart} />)}</div>;
+    return <div className="product-grid">{items.map((item) => <ProductCard key={item.id} product={item} onAdd={addToCart} onQuickView={setQuickViewProduct} />)}</div>;
   }
 
   async function submitLogin(event: FormEvent<HTMLFormElement>) {
@@ -426,7 +497,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
               <Image src="/images/hero-desk.jpg" alt="میز کار با دفتر و ابزار نوشتن" fill sizes="(max-width: 650px) 82vw, 450px" />
               <span className="hero-photo-wash" aria-hidden="true" />
             </div>
-            <div className="hero-mini-art"><Illustration small /></div>
+            <div className="hero-mini-art"><ProductArt category="" className="stationery stationery-small" /></div>
             <span className="hero-note">برای ایده‌های تازه جا باز کن</span>
             <span className="hero-bookmark" aria-hidden="true">دفترک</span>
           </div>
@@ -442,13 +513,13 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
   } else if (root === "categories") {
     content = <section className="page-section">{pageTitle("دسته‌بندی‌های دفترک", "کالاها بر اساس دسته‌بندی ثبت‌شده در سرور.")}<CategoryTiles categories={allCategories} go={go} /></section>;
   } else if (root === "products" && productId) {
-    content = <section className="page-section">{error && <Notice tone="error">{error}</Notice>}{product ? <><div className="product-detail"><div className="detail-art"><Illustration /></div><div><p className="eyebrow">{product.category.name} · {product.sku}</p><h1>{product.name}</h1><p className="detail-copy">{product.description || "توضیحی برای این کالا ثبت نشده است."}</p><Price rial={product.price_irr} /><p className="caption">قیمت نمایش‌داده‌شده به تومان است؛ مبلغ API بر حسب ریال دریافت می‌شود.</p><button className="button button-primary" disabled={busy} onClick={() => addToCart(product.id)}>{busy ? "در حال ثبت…" : "افزودن به سبد خرید"}</button></div></div><div className="detail-foot"><span>دسته‌بندی: {product.category.name}</span><span>شناسه کالا: {product.id}</span></div></> : !error && <div className="empty-panel">در حال دریافت اطلاعات کالا…</div>}</section>;
+    content = <section className="page-section">{error && <Notice tone="error">{error}</Notice>}{product ? <><div className="product-detail"><div ref={productVisualRef} className="detail-art"><ProductArt category={product.category.name} className="stationery" /></div><div><p className="eyebrow">{product.category.name} · {product.sku}</p><h1>{product.name}</h1><p className="detail-copy">{product.description || "توضیحی برای این کالا ثبت نشده است."}</p><Price rial={product.price_irr} /><p className="caption">قیمت نمایش‌داده‌شده به تومان است؛ مبلغ API بر حسب ریال دریافت می‌شود.</p><button className="button button-primary" disabled={busy} onClick={() => void addToCart(product.id, productVisualRef.current, product.category.name)}>{busy ? "در حال ثبت…" : "افزودن به سبد خرید"}</button></div></div><div className="detail-foot"><span>دسته‌بندی: {product.category.name}</span><span>شناسه کالا: {product.id}</span></div></> : !error && <div className="empty-panel">در حال دریافت اطلاعات کالا…</div>}</section>;
   } else if (root === "login") {
-    content = <AuthForm title="خوش برگشتی!" subtitle="با نام کاربری خود وارد دفترک شو." submitLabel="ورود به حساب" onSubmit={submitLogin} error={formError} message={formMessage} busy={busy} fields={[{ name: "username", label: "نام کاربری", autoComplete: "username" }, { name: "password", label: "گذرواژه", type: "password", autoComplete: "current-password" }]} footer={<>حساب نداری؟ <Link href="/register">ثبت‌نام کن</Link></>} />;
+    content = <AuthForm mode="login" title="خوش برگشتی!" subtitle="با نام کاربری خود وارد دفترک شو." submitLabel="ورود به حساب" onSubmit={submitLogin} error={formError} message={formMessage} busy={busy} fields={[{ name: "username", label: "نام کاربری", autoComplete: "username" }, { name: "password", label: "گذرواژه", type: "password", autoComplete: "current-password" }]} footer={<>حساب نداری؟ <Link href="/register">ثبت‌نام کن</Link></>} />;
   } else if (root === "register") {
-    content = <AuthForm title="به دفترک خوش آمدی" subtitle="حساب کاربری تازه بساز." submitLabel="ساخت حساب" onSubmit={submitRegister} error={formError} message={formMessage} busy={busy} fields={[{ name: "username", label: "نام کاربری", autoComplete: "username" }, { name: "email", label: "ایمیل (اختیاری)", type: "email", autoComplete: "email", required: false }, { name: "password", label: "گذرواژه", type: "password", autoComplete: "new-password" }, { name: "confirm", label: "تکرار گذرواژه", type: "password", autoComplete: "new-password" }]} footer={<>قبلاً ثبت‌نام کرده‌ای؟ <Link href="/login">وارد شو</Link></>} />;
+    content = <AuthForm mode="register" title="به دفترک خوش آمدی" subtitle="حساب کاربری تازه بساز." submitLabel="ساخت حساب" onSubmit={submitRegister} error={formError} message={formMessage} busy={busy} fields={[{ name: "username", label: "نام کاربری", autoComplete: "username" }, { name: "email", label: "ایمیل (اختیاری)", type: "email", autoComplete: "email", required: false }, { name: "password", label: "گذرواژه", type: "password", autoComplete: "new-password" }, { name: "confirm", label: "تکرار گذرواژه", type: "password", autoComplete: "new-password" }]} footer={<>قبلاً ثبت‌نام کرده‌ای؟ <Link href="/login">وارد شو</Link></>} />;
   } else if (root === "cart") {
-    content = <section className="page-section">{pageTitle("سبد خرید", "قیمت و جمع کل از سرور دریافت می‌شود.")}{error && <Notice tone="error">{error}</Notice>}{!user ? <Notice tone="warning">برای مشاهده‌ی سبد، ابتدا <Link href="/login">وارد حساب شوید</Link>.</Notice> : cart ? cart.items.length ? <><div className="cart-list">{cart.items.map((item) => <article className="cart-row" key={item.id}><div><Link href={`/products/${item.product_id}`} className="product-title">{item.name}</Link><p className="caption"><Price rial={item.unit_price_irr} /> · هر عدد</p></div><div className="quantity"><button disabled={busy || item.quantity <= 1} onClick={() => setQuantity(item.id, item.quantity - 1)}>−</button><span>{item.quantity.toLocaleString("fa-IR")}</span><button disabled={busy} onClick={() => setQuantity(item.id, item.quantity + 1)}>+</button></div><Price rial={item.line_total_irr} /><button className="text-button" disabled={busy} onClick={() => removeItem(item.id)}>حذف</button></article>)}</div><div className="cart-total"><span>جمع کل</span><Price rial={cart.total_irr} /><button className="button button-primary" onClick={() => go("/checkout")}>ادامه و ثبت سفارش</button></div></> : <div className="empty-panel">سبد خرید خالی است. <Link href="/catalog">دیدن محصولات</Link></div> : <div className="empty-panel">در حال دریافت سبد خرید…</div>}</section>;
+    content = <section className="page-section">{pageTitle("سبد خرید", "قیمت و جمع کل از سرور دریافت می‌شود.")}{error && <Notice tone="error">{error}</Notice>}{!user ? <Notice tone="warning">برای مشاهده‌ی سبد، ابتدا <Link href="/login">وارد حساب شوید</Link>.</Notice> : cart ? cart.items.length ? <><div className="cart-list">{cart.items.map((item) => <article className="cart-row" key={item.id}><Link href={`/products/${item.product_id}`} className="cart-item-art" aria-label={`جزئیات ${item.name}`}><ProductArt category="" /></Link><div><Link href={`/products/${item.product_id}`} className="product-title">{item.name}</Link><p className="caption"><Price rial={item.unit_price_irr} /> · هر عدد</p></div><div className="quantity"><button disabled={busy || item.quantity <= 1} onClick={() => setQuantity(item.id, item.quantity - 1)}>−</button><span>{item.quantity.toLocaleString("fa-IR")}</span><button disabled={busy} onClick={() => setQuantity(item.id, item.quantity + 1)}>+</button></div><Price rial={item.line_total_irr} /><button className="text-button" disabled={busy} onClick={() => removeItem(item.id)}>حذف</button></article>)}</div><div className="cart-total"><span>جمع کل</span><Price rial={cart.total_irr} /><button className="button button-primary" onClick={() => go("/checkout")}>ادامه و ثبت سفارش</button></div></> : <div className="empty-panel">سبد خرید خالی است. <Link href="/catalog">دیدن محصولات</Link></div> : <div className="empty-panel">در حال دریافت سبد خرید…</div>}</section>;
   } else if (root === "checkout") {
     content = <section className="page-section">{pageTitle("ثبت سفارش", "سرور قیمت و موجودی نهایی را هنگام ثبت بررسی می‌کند.")}{error && <Notice tone="error">{error}</Notice>}{!user ? <Notice tone="warning">برای ثبت سفارش ابتدا <Link href="/login">وارد حساب شوید</Link>.</Notice> : <div className="checkout-card"><p>{cart?.items.length ? `${cart.items.length.toLocaleString("fa-IR")} ردیف کالا در سبد خرید` : "سبد خرید شما در حال بررسی است."}</p>{cart && <><div className="total-line"><span>جمع کل سبد</span><Price rial={cart.total_irr} /></div><p className="caption">ثبت سفارش از API موجود، بدون اطلاعات نشانی یا یادداشت، انجام می‌شود.</p></>}<button className="button button-primary" disabled={busy || !cart?.items.length} onClick={createOrder}>{busy ? "در حال ثبت…" : "ثبت سفارش"}</button></div>}</section>;
   } else if (root === "account" && !segments[1]) {
@@ -481,6 +552,24 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
     content = <section className="page-section">{pageTitle("صفحه پیدا نشد")}<div className="empty-panel">نشانی موردنظر در دفترک وجود ندارد. <Link href="/">بازگشت به خانه</Link></div></section>;
   }
 
+  const workspaceLinks = root === "account"
+    ? [
+        { label: "پیشخوان", href: "/account" },
+        { label: "سفارش‌ها", href: "/account/orders" },
+        { label: "نشانی‌ها", href: "/account/addresses" },
+        { label: "پروفایل", href: "/account/profile" },
+      ]
+    : [
+        { label: "نمای کلی", href: "/admin" },
+        { label: "محصولات", href: "/admin/products" },
+        { label: "دسته‌بندی‌ها", href: "/admin/categories" },
+        { label: "موجودی", href: "/admin/inventory" },
+        { label: "سفارش‌ها", href: "/admin/orders" },
+        { label: "پرداخت‌ها", href: "/admin/payments" },
+        { label: "گزارش فروش", href: "/admin/reports" },
+      ];
+  const showWorkspaceNavigation = Boolean(user && (root === "account" || root === "admin"));
+
   return (
     <div className="site-shell">
       <header className="site-header">
@@ -501,7 +590,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
           </nav>
           <div className="header-tools">
             <Link className="header-search" href="/search" aria-label="جست‌وجو در کالاها">⌕</Link>
-            <Link className="cart-link" href="/cart" aria-label={`سبد خرید، ${cart?.items.length || 0} ردیف`}>
+            <Link ref={cartTargetRef} className="cart-link" href="/cart" aria-label={`سبد خرید، ${cart?.items.length || 0} ردیف`}>
               <span className="cart-icon" aria-hidden="true">▣</span><span className="cart-word">سبد</span>
               <b>{(cart?.items.reduce((sum, item) => sum + item.quantity, 0) || 0).toLocaleString("fa-IR")}</b>
             </Link>
@@ -534,8 +623,49 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
         </div>
       )}
       {toast && <div className="toast" role="status">{toast}<button onClick={() => setToast("")} aria-label="بستن">×</button></div>}
-      <main className="main-content">{content}</main>
+      <main className="main-content">
+        {showWorkspaceNavigation ? (
+          <div className={`workspace-layout workspace-${root}`}>
+            <aside className="workspace-sidebar">
+              <div className="workspace-identity">
+                <span>{root === "account" ? user?.username : "دفترک"}</span>
+                {root === "account" && <small>{user?.email}</small>}
+                {root === "admin" && <small>پنل مدیریت فروشگاه</small>}
+              </div>
+              <nav aria-label={root === "account" ? "ناوبری حساب کاربری" : "ناوبری مدیریت"}>
+                {workspaceLinks.map((item) => {
+                  const active = pathname === item.href || (item.href !== "/account" && item.href !== "/admin" && pathname.startsWith(`${item.href}/`));
+                  return <Link key={item.href} href={item.href} aria-current={active ? "page" : undefined}>{item.label}</Link>;
+                })}
+                {root === "account" && <button className="workspace-logout" onClick={() => void logout()} disabled={busy}>خروج از حساب</button>}
+              </nav>
+            </aside>
+            <div className="workspace-main">{content}</div>
+          </div>
+        ) : content}
+      </main>
       <footer className="site-footer"><div><Link className="brand brand-light" href="/"><span className="brand-icon">د</span><span>دفترک<small>نوشت‌افزار برای فکرهای تازه</small></span></Link><p>کاغذ، جوهر و کمی خیال.</p></div><div className="footer-links"><Link href="/catalog">محصولات</Link><Link href="/account/orders">سفارش‌های من</Link><Link href="/admin">مدیریت</Link></div><small>© دفترک · قیمت‌ها از API خوانده می‌شوند و به تومان نمایش داده می‌شوند.</small></footer>
+      <div className="fly-layer" aria-hidden="true">
+        {flyItems.map((item) => (
+          <div
+            key={item.id}
+            className={`fly-item${item.active ? " is-flying" : ""}`}
+            style={{
+              left: item.left,
+              top: item.top,
+              transform: item.active ? `translate3d(${item.deltaX}px, ${item.deltaY}px, 0) scale(.28) rotate(12deg)` : "translate3d(0, 0, 0)",
+            }}
+          >
+            <ProductArt category={item.category} />
+          </div>
+        ))}
+      </div>
+      <QuickViewModal
+        product={quickViewProduct}
+        onClose={() => setQuickViewProduct(null)}
+        onAdd={addToCart}
+        onOpen={(id) => go(`/products/${id}`)}
+      />
     </div>
   );
 }
@@ -601,14 +731,33 @@ function CategoryIllustration({ index }: { index: number }) {
 }
 
 function AuthForm({
-  title, subtitle, submitLabel, onSubmit, error, message, busy, fields, footer,
+  mode, title, subtitle, submitLabel, onSubmit, error, message, busy, fields, footer,
 }: {
+  mode: "login" | "register";
   title: string; subtitle: string; submitLabel: string; onSubmit: (event: FormEvent<HTMLFormElement>) => void;
   error: string; message: string; busy: boolean;
   fields: Array<{ name: string; label: string; type?: string; autoComplete: string; required?: boolean }>;
   footer: ReactNode;
 }) {
-  return <section className="auth-layout"><div className="auth-art"><Illustration /><span>برای ایده‌های تازه جا باز کن</span></div><form className="form-card" onSubmit={onSubmit}><p className="eyebrow">دفترک، همراه میز کار تو</p><h1>{title}</h1><p>{subtitle}</p>{error && <Notice tone="error">{error}</Notice>}{message && <Notice>{message}</Notice>}{fields.map((field) => <label key={field.name}>{field.label}<input name={field.name} type={field.type || "text"} autoComplete={field.autoComplete} required={field.required !== false} minLength={field.type === "password" ? 1 : undefined} /></label>)}<button className="button button-primary" disabled={busy}>{busy ? "در حال ارسال…" : submitLabel}</button><p className="form-footer">{footer}</p></form></section>;
+  return (
+    <section className="auth-layout">
+      <div className="auth-art">
+        <div className="auth-art-top"><span className="washi">{mode === "login" ? "میز کار شما منتظر است" : "دفتر تازه را باز کنید"}</span><span className="auth-art-dot" /></div>
+        <AuthArt className="auth-art-svg" />
+        <div className="auth-art-copy">
+          <strong>{mode === "login" ? "برای خرید و پیگیری سفارش‌ها" : "حساب تازه‌ات را بساز"}</strong>
+          <p>{mode === "login" ? "با ورود به دفترک، به حساب و سفارش‌های ثبت‌شده‌ی خود دسترسی پیدا کن." : "با نام کاربری و گذرواژه، حساب دفترک خود را ایجاد کن."}</p>
+        </div>
+      </div>
+      <form className="form-card" onSubmit={onSubmit}>
+        <p className="eyebrow">دفترک، همراه میز کار تو</p><h1>{title}</h1><p>{subtitle}</p>
+        {error && <Notice tone="error">{error}</Notice>}{message && <Notice>{message}</Notice>}
+        {fields.map((field) => <label key={field.name}>{field.label}<input name={field.name} type={field.type || "text"} autoComplete={field.autoComplete} required={field.required !== false} minLength={field.type === "password" ? 1 : undefined} /></label>)}
+        <button className="button button-primary" disabled={busy}>{busy ? "در حال ارسال…" : submitLabel}</button>
+        <p className="form-footer">{footer}</p>
+      </form>
+    </section>
+  );
 }
 
 function StatusBadge({ status }: { status: string }) {
