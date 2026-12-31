@@ -1,6 +1,7 @@
 "use client";
 
 import { FormEvent, ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { api, ApiError, normalizePersianSearch, toman } from "@/api";
@@ -132,6 +133,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
   const [products, setProducts] = useState<Product[]>([]);
   const [productsLoading, setProductsLoading] = useState(true);
   const [productsError, setProductsError] = useState("");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [cart, setCart] = useState<Cart | null>(null);
   const [query, setQuery] = useState(initialQuery);
@@ -173,6 +175,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
 
   useEffect(() => setQuery(initialQuery), [initialQuery]);
   useEffect(() => setCategoryId(initialCategory), [initialCategory]);
+  useEffect(() => setMobileMenuOpen(false), [pathname]);
   useEffect(() => {
     setError("");
     setFormError("");
@@ -224,6 +227,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
   }, [categoryId, normalizedQuery, products, queryRoute, root]);
 
   function go(path: string) {
+    setMobileMenuOpen(false);
     router.push(path);
     window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   }
@@ -417,7 +421,15 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
       <>
         <section className="hero">
           <div className="hero-copy"><span className="washi">دفتر کوچک ایده‌های بزرگ</span><h1>هر روز، با یک <em>صفحه‌ی تازه</em></h1><p>نوشت‌افزارهایی برای فکرهای رنگی، برنامه‌های تازه و لحظه‌هایی که ارزش ثبت‌کردن دارند.</p>{searchBox()}<div className="hero-actions"><Link href="/catalog" className="button button-primary">دیدن محصولات</Link><Link href="/categories" className="button button-quiet">دسته‌بندی‌ها ←</Link></div></div>
-          <div className="hero-art"><Illustration /><span className="hero-note">از همین‌جا شروع کن ✦</span></div>
+          <div className="hero-art">
+            <div className="hero-photo-frame">
+              <Image src="/images/hero-desk.jpg" alt="میز کار با دفتر و ابزار نوشتن" fill sizes="(max-width: 650px) 82vw, 450px" />
+              <span className="hero-photo-wash" aria-hidden="true" />
+            </div>
+            <div className="hero-mini-art"><Illustration small /></div>
+            <span className="hero-note">برای ایده‌های تازه جا باز کن</span>
+            <span className="hero-bookmark" aria-hidden="true">دفترک</span>
+          </div>
         </section>
         <section className="page-section"><div className="section-title"><div><p className="eyebrow">انتخاب دفترک</p><h2>برای میز کار و خیال‌پردازی</h2></div><Link href="/catalog" className="text-link">همه‌ی کالاها ←</Link></div>{productGrid(products.slice(0, 4))}</section>
         <section className="paper-band"><span className="round-mark">✳</span><div><h2>ایده‌هایت را روی کاغذ بیاور</h2><p>یک دفتر خوب، شروع یک مسیر تازه است.</p></div><Link href="/catalog" className="button button-light">انتخاب نوشت‌افزار</Link></section>
@@ -473,11 +485,54 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
     <div className="site-shell">
       <header className="site-header">
         <div className="header-inner">
-          <Link className="brand" href="/" aria-label="دفترک، خانه"><span className="brand-icon">د</span><span>دفترک<small>فروشگاه کاغذ و ایده</small></span></Link>
-          <nav className="main-nav" aria-label="ناوبری اصلی"><Link href="/catalog">محصولات</Link><Link href="/categories">دسته‌ها</Link><Link href="/search">جست‌وجو</Link></nav>
-          <div className="header-tools"><Link className="cart-link" href="/cart" aria-label={`سبد خرید، ${cart?.items.length || 0} ردیف`}>سبد <b>{(cart?.items.reduce((sum, item) => sum + item.quantity, 0) || 0).toLocaleString("fa-IR")}</b></Link>{user ? <button className="text-button" onClick={logout} disabled={busy}>خروج</button> : <Link className="login-link" href="/login">ورود</Link>}<button className="menu-toggle" onClick={() => go("/account")} aria-label="حساب کاربری">☰</button></div>
+          <Link className="brand" href="/" aria-label="دفترک، خانه">
+            <span className="brand-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="M5 4.5C5 3.7 5.7 3 6.5 3h11c.8 0 1.5.7 1.5 1.5v15c0 .8-.7 1.5-1.5 1.5h-11c-.8 0-1.5-.7-1.5-1.5v-15Z" stroke="currentColor" strokeWidth="1.8" />
+                <path d="M9.5 3v18M12.5 8.5H16M12.5 12H16" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+              </svg>
+            </span>
+            <span>دفترک<small>فروشگاه کاغذ و ایده</small></span>
+          </Link>
+          <nav className="main-nav" aria-label="ناوبری اصلی">
+            <Link href="/" aria-current={root === "" ? "page" : undefined}>خانه</Link>
+            <Link href="/catalog" aria-current={root === "catalog" || root === "products" ? "page" : undefined}>محصولات</Link>
+            <Link href="/categories" aria-current={root === "categories" ? "page" : undefined}>دسته‌ها</Link>
+          </nav>
+          <div className="header-tools">
+            <Link className="header-search" href="/search" aria-label="جست‌وجو در کالاها">⌕</Link>
+            <Link className="cart-link" href="/cart" aria-label={`سبد خرید، ${cart?.items.length || 0} ردیف`}>
+              <span className="cart-icon" aria-hidden="true">▣</span><span className="cart-word">سبد</span>
+              <b>{(cart?.items.reduce((sum, item) => sum + item.quantity, 0) || 0).toLocaleString("fa-IR")}</b>
+            </Link>
+            {user
+              ? <Link className="account-link" href="/account">{user.username}</Link>
+              : <Link className="login-link" href="/login">ورود</Link>}
+            <button
+              className="menu-toggle"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="بازکردن منو"
+              aria-expanded={mobileMenuOpen}
+              aria-controls="mobile-navigation"
+            >☰</button>
+          </div>
         </div>
       </header>
+      {mobileMenuOpen && (
+        <div className="mobile-menu-layer" role="dialog" aria-modal="true" aria-label="منوی ناوبری">
+          <button className="mobile-menu-backdrop" onClick={() => setMobileMenuOpen(false)} aria-label="بستن منو" />
+          <nav className="mobile-menu" id="mobile-navigation" aria-label="ناوبری موبایل">
+            <div className="mobile-menu-heading"><span>دفترک</span><button onClick={() => setMobileMenuOpen(false)} aria-label="بستن منو">×</button></div>
+            <Link href="/" onClick={() => setMobileMenuOpen(false)}>خانه</Link>
+            <Link href="/catalog" onClick={() => setMobileMenuOpen(false)}>محصولات</Link>
+            <Link href="/categories" onClick={() => setMobileMenuOpen(false)}>دسته‌بندی‌ها</Link>
+            <Link href="/search" onClick={() => setMobileMenuOpen(false)}>جست‌وجو</Link>
+            <Link href="/cart" onClick={() => setMobileMenuOpen(false)}>سبد خرید</Link>
+            <Link href={user ? "/account" : "/login"} onClick={() => setMobileMenuOpen(false)}>{user ? "حساب کاربری" : "ورود به حساب"}</Link>
+            {user && <button className="mobile-logout" onClick={() => void logout()} disabled={busy}>خروج از حساب</button>}
+          </nav>
+        </div>
+      )}
       {toast && <div className="toast" role="status">{toast}<button onClick={() => setToast("")} aria-label="بستن">×</button></div>}
       <main className="main-content">{content}</main>
       <footer className="site-footer"><div><Link className="brand brand-light" href="/"><span className="brand-icon">د</span><span>دفترک<small>نوشت‌افزار برای فکرهای تازه</small></span></Link><p>کاغذ، جوهر و کمی خیال.</p></div><div className="footer-links"><Link href="/catalog">محصولات</Link><Link href="/account/orders">سفارش‌های من</Link><Link href="/admin">مدیریت</Link></div><small>© دفترک · قیمت‌ها از API خوانده می‌شوند و به تومان نمایش داده می‌شوند.</small></footer>
@@ -486,7 +541,63 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
 }
 
 function CategoryTiles({ categories, go }: { categories: Array<{ id: number; name: string }>; go: (path: string) => void }) {
-  return categories.length ? <div className="category-grid">{categories.map((category, index) => <button key={category.id} className={`category-tile tint-${index % 4}`} onClick={() => go(`/catalog?category=${category.id}`)}><span className="category-symbol">{["✎", "▤", "✦", "◈"][index % 4]}</span><b>{category.name}</b><small>مشاهده‌ی کالاها ←</small></button>)}</div> : <div className="empty-panel">دسته‌بندی در دسترس نیست؛ فهرست کالاها را بررسی کنید.</div>;
+  return categories.length ? <div className="category-grid">{categories.map((category, index) => <button key={category.id} className={`category-tile tint-${index % 4}`} onClick={() => go(`/catalog?category=${category.id}`)}><span className="category-symbol"><CategoryIllustration index={index} /></span><b>{category.name}</b><small>مشاهده‌ی کالاها ←</small></button>)}</div> : <div className="empty-panel">دسته‌بندی در دسترس نیست؛ فهرست کالاها را بررسی کنید.</div>;
+}
+
+function CategoryIllustration({ index }: { index: number }) {
+  const variant = index % 4;
+  return (
+    <svg viewBox="0 0 160 100" fill="none" aria-hidden="true">
+      <ellipse cx="80" cy="88" rx="54" ry="6" fill="#cbbfa9" opacity=".55" />
+      {variant === 0 && (
+        <>
+          <rect x="38" y="20" width="72" height="62" rx="5" fill="#fffdf8" stroke="#cbbfa9" transform="rotate(-5 38 20)" />
+          <path d="M47 36h48M45 47h50M43 58h36M41 69h44" stroke="#1f3a5f" strokeOpacity=".22" strokeWidth="2" strokeLinecap="round" />
+          <rect x="66" y="22" width="52" height="62" rx="5" fill="#1f3a5f" />
+          <path d="M76 37h30M76 47h30M76 57h22" stroke="#fffdf8" strokeOpacity=".82" strokeWidth="2" strokeLinecap="round" />
+          <path d="M108 22v62" stroke="#c2410c" strokeWidth="4" />
+        </>
+      )}
+      {variant === 1 && (
+        <>
+          <g transform="rotate(-27 65 51)">
+            <rect x="56" y="17" width="14" height="57" rx="6" fill="#1f3a5f" />
+            <path d="M56 19h14l-7-13z" fill="#c2410c" />
+            <path d="M56 63h14v8H56z" fill="#e9eff6" />
+          </g>
+          <g transform="rotate(22 92 50)">
+            <rect x="85" y="23" width="13" height="54" rx="6" fill="#c2410c" />
+            <path d="M85 25h13l-6.5-12z" fill="#162a46" />
+            <path d="M85 67h13v7H85z" fill="#fae9e1" />
+          </g>
+          <circle cx="112" cy="68" r="5" fill="#c2410c" opacity=".75" />
+        </>
+      )}
+      {variant === 2 && (
+        <>
+          <rect x="44" y="16" width="72" height="68" rx="7" fill="#fffdf8" stroke="#1f3a5f" strokeWidth="2" />
+          <path d="M44 31h72" stroke="#c2410c" strokeWidth="8" />
+          <path d="M59 12v13M101 12v13" stroke="#162a46" strokeWidth="4" strokeLinecap="round" />
+          <rect x="56" y="42" width="16" height="13" rx="3" fill="#e9eff6" />
+          <rect x="81" y="42" width="22" height="13" rx="3" fill="#fbece6" />
+          <path d="m60 66 5 5 9-11" stroke="#1f6b4e" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M82 67h20" stroke="#1f3a5f" strokeOpacity=".3" strokeWidth="3" strokeLinecap="round" />
+        </>
+      )}
+      {variant === 3 && (
+        <>
+          <rect x="37" y="48" width="86" height="34" rx="7" fill="#1f3a5f" />
+          <rect x="44" y="55" width="51" height="20" rx="3" fill="#f2ece0" />
+          <rect x="100" y="55" width="16" height="20" rx="3" fill="#162a46" />
+          <g transform="rotate(-8 80 38)">
+            <rect x="52" y="30" width="62" height="12" rx="4" fill="#c2410c" />
+            <path d="M59 30v7M68 30v5M77 30v7M86 30v5M95 30v7M104 30v5" stroke="#fffdf8" strokeWidth="1.5" />
+          </g>
+          <path d="M105 57v-17c0-7 11-7 11 0v15c0 5-7 5-7 0V43" stroke="#fffdf8" strokeWidth="2.5" strokeLinecap="round" />
+        </>
+      )}
+    </svg>
+  );
 }
 
 function AuthForm({
