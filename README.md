@@ -1,2 +1,1 @@
-# daftarak
-Daftarak - Modular Monolith stationery e-commerce &amp; inventory system (Django, PostgreSQL, Next.js)
+دفترک (Daftarak) سامانه فروش آنلاین و مدیریت موجودی فروشگاه لوازم‌التحریر است که با معماری Modular Monolith بر پایه Django و PostgreSQL (همراه با Next.js در لایه فرانت‌اند) پیاده‌سازی شده است. استقرار این سامانه روی بستر ابری PaaS لیارا با تفکیک سرویس‌های برنامه و دیتابیس مدیریت می‌شود تا مسیر خرید، کنترل موجودی، ثبت سفارش به‌صورت یکپارچه اجرا شود.
