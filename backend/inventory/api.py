@@ -27,7 +27,12 @@ def items(request):
     product_id = query_value(request, "product_id", default=None, maximum=2**63 - 1)
     if product_id is not None:
         queryset = queryset.filter(product_id=product_id)
-    return paginated_response(request, queryset, lambda values, many: [stock_data(v) for v in values])
+    return paginated_response(
+        request,
+        queryset,
+        lambda values, many: [stock_data(v) for v in values],
+        extra_query_params={"product_id"},
+    )
 
 
 @api_view(["PUT"])

@@ -52,8 +52,9 @@ responses return 502 or 503.
 | `POST /payments/callback` | Public gateway callback | `{payment_id, reference}`; backend verifies reference and amount directly with gateway | 200 payment |
 | `GET /reports/sales` | Staff | Sales aggregate | 200 `{paid_order_count, revenue_irr, reconciliation_required_count, sold_units, top_products}` |
 
-Product objects contain `id`, `name`, `sku`, `description`, `price_irr`, and
-`category`. Cart line items contain `id`, `product_id`, `name`, `quantity`,
+Product objects contain `id`, `name`, `sku`, `description`, `price_irr`,
+`category`, and `in_stock` (true when a stock row has units available).
+Cart line items contain `id`, `product_id`, `name`, `quantity`,
 `unit_price_irr`, and `line_total_irr`. Order status values are
 `pending_payment`, `paid`, `cancelled`, and `expired`; payment status values are
 `pending`, `succeeded`, `failed`, and `reconciliation_required`. A provider

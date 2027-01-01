@@ -8,6 +8,7 @@ from catalog import selectors
 
 
 def product_data(product):
+    stock = getattr(product, "stock", None)
     return {
         "id": product.pk,
         "name": product.name,
@@ -15,6 +16,7 @@ def product_data(product):
         "description": product.description,
         "price_irr": product.price_irr,
         "category": {"id": product.category_id, "name": product.category.name},
+        "in_stock": stock is not None and stock.on_hand > stock.reserved,
     }
 
 
@@ -26,7 +28,12 @@ def products(request):
     category_id = query_value(request, "category_id", default=None, maximum=2**63 - 1)
     if category_id is not None:
         queryset = queryset.filter(category_id=category_id)
-    return paginated_response(request, queryset, lambda items, many: [product_data(item) for item in items])
+    return paginated_response(
+        request,
+        queryset,
+        lambda items, many: [product_data(item) for item in items],
+        extra_query_params={"category_id"},
+    )
 
 
 @api_view(["GET"])
