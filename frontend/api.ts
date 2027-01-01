@@ -11,7 +11,8 @@ import type {
   User,
 } from "./types";
 
-const baseUrl = (process.env.NEXT_PUBLIC_API_BASE_URL || "http://127.0.0.1:8000").replace(/\/+$/, "");
+const configuredBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
+const baseUrl = configuredBaseUrl || (process.env.NODE_ENV === "development" ? "http://127.0.0.1:8000" : "");
 
 export class ApiError extends Error {
   constructor(
@@ -25,6 +26,28 @@ export class ApiError extends Error {
   }
 }
 
+function apiUrl(path: string): string {
+  if (!baseUrl) {
+    throw new ApiError(
+      "نشانی API در نسخه production تنظیم نشده است. متغیر NEXT_PUBLIC_API_BASE_URL را پیش از build فرانت‌اند تنظیم کنید.",
+      0,
+      "configuration_error",
+    );
+  }
+
+  let parsedBaseUrl: URL;
+  try {
+    parsedBaseUrl = new URL(baseUrl);
+  } catch {
+    throw new ApiError("نشانی NEXT_PUBLIC_API_BASE_URL معتبر نیست.", 0, "configuration_error");
+  }
+  if (parsedBaseUrl.protocol !== "http:" && parsedBaseUrl.protocol !== "https:") {
+    throw new ApiError("نشانی NEXT_PUBLIC_API_BASE_URL باید با http:// یا https:// آغاز شود.", 0, "configuration_error");
+  }
+
+  return `${baseUrl}/api/${path.replace(/^\/+/, "")}`;
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   headers.set("Accept", "application/json");
@@ -35,8 +58,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   }
 
   let response: Response;
+  const url = apiUrl(path);
   try {
-    response = await fetch(`${baseUrl}/api/${path.replace(/^\/+/, "")}`, {
+    response = await fetch(url, {
       ...init,
       headers,
       cache: "no-store",

@@ -18,7 +18,7 @@ The interface is Persian-first, RTL, and responsive. It uses Vazirmatn, a warm p
 
 ## API integration and known backend limits
 
-The client uses `NEXT_PUBLIC_API_BASE_URL` (default `http://127.0.0.1:8000`) and sends `Authorization: Token ...` from session storage. Requests use only the endpoints documented in the root `API_CONTRACT.md` and implemented by `backend/`:
+The client uses `NEXT_PUBLIC_API_BASE_URL` and sends `Authorization: Token ...` from session storage. Local development defaults to `http://127.0.0.1:8000`; in production the variable is required and there is no localhost fallback. Requests use only the endpoints documented in the root `API_CONTRACT.md` and implemented by `backend/`:
 
 - Authentication: `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/logout`, `GET/PATCH /api/auth/me`.
 - Catalog: paginated `GET /api/catalog/products` and `GET /api/catalog/products/{product_id}`.
@@ -39,6 +39,8 @@ The catalog endpoint does not accept a search query. The client fetches the comp
 ## Configuration and checks
 
 - Copy `.env.example` to `.env.local` and set `NEXT_PUBLIC_API_BASE_URL`.
+- For Liara, set `NEXT_PUBLIC_API_BASE_URL` to the backend's public HTTPS URL before building/deploying the frontend. Next.js inlines `NEXT_PUBLIC_*` values into the browser bundle at build time, so a runtime-only change will not update an existing build.
+- Allow the frontend's exact public origin in the backend's `CORS_ALLOWED_ORIGINS`; `ALLOWED_HOSTS` is the backend hostname only, without scheme or path.
 - `npm run typecheck` runs TypeScript without emitting files.
 - `npm run build` builds the Next.js application.
 - `frontend/liara.json` selects the Next platform on port 3000.
