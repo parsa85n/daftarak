@@ -140,7 +140,12 @@ class InventoryFilterApiTests(TestCase):
     def test_product_filter_is_accepted_and_returns_only_matching_stock(self):
         call_command("import_sample_catalog", stdout=StringIO())
         product = Product.objects.get(sku=PRODUCTS[0][0])
-        token = Token.objects.create(user=User.objects.create_user(username="inventory-test"))
+        token = Token.objects.create(
+            user=User.objects.create_user(
+                username="inventory-test",
+                is_staff=True,
+            )
+        )
 
         response = self.client.get(
             "/api/inventory/items",

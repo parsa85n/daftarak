@@ -17,6 +17,7 @@ LANGUAGE_CODE = "fa-ir"
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 INSTALLED_APPS = [
+    "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -92,7 +93,18 @@ PAYMENT_CALLBACK_URL = os.environ.get("PAYMENT_CALLBACK_URL", "")
 
 def configure_database():
     url = os.environ.get("DATABASE_URL", "")
+    settings_module = os.environ.get("DJANGO_SETTINGS_MODULE", "")
+    if not url and settings_module in ("config.local", "config.test"):
+        return {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": os.path.join(BASE_DIR, "db.sqlite3"),
+        }
     parsed = urlparse(url)
+    if parsed.scheme == "sqlite" and settings_module in ("config.local", "config.test"):
+        return {
+            "ENGINE": "django.db.backends.sqlite3",
+            "NAME": unquote(parsed.path) if parsed.path not in ("", ":memory:") else ":memory:",
+        }
     if parsed.scheme not in ("postgres", "postgresql") or not parsed.hostname or not parsed.path.strip("/"):
         raise ImproperlyConfigured("DATABASE_URL باید یک آدرس PostgreSQL معتبر باشد.")
     return {

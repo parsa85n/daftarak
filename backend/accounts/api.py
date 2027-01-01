@@ -12,7 +12,13 @@ from accounts import services
 
 
 def user_data(user):
-    return {"id": user.pk, "username": user.username, "email": user.email}
+    return {
+        "id": user.pk,
+        "username": user.username,
+        "email": user.email,
+        "is_staff": user.is_staff,
+        "is_superuser": user.is_superuser,
+    }
 
 
 @api_view(["POST"])

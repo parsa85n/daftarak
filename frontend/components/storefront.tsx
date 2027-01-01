@@ -8,6 +8,7 @@ import { api, ApiError, normalizePersianSearch, toman } from "@/api";
 import type { Cart, Order, Payment, Product, SalesReport, StockItem, User } from "@/types";
 import QuickViewModal from "@/components/quick-view-modal";
 import { AuthArt, ProductArt } from "@/components/product-art";
+import { localProducts } from "@/catalog.local";
 
 const routeName: Record<string, string> = {
   "": "خانه",
@@ -167,7 +168,15 @@ function formatApiError(error: unknown): string {
   return messageOf(error);
 }
 
-export default function Storefront({ initialQuery, initialCategory }: { initialQuery: string; initialCategory: number }) {
+export default function Storefront({
+  initialQuery,
+  initialCategory,
+  initialProducts,
+}: {
+  initialQuery: string;
+  initialCategory: number;
+  initialProducts?: Product[];
+}) {
   const router = useRouter();
   const pathname = usePathname();
   const segments = pathname.split("/").filter(Boolean);
@@ -176,8 +185,8 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
   const productId = root === "products" ? Number(segments[1]) : 0;
   const orderId = root === "account" && segments[1] === "orders" ? Number(segments[2]) || 0 : 0;
   const paymentId = root === "payments" ? Number(segments[1]) || 0 : 0;
-  const [products, setProducts] = useState<Product[]>([]);
-  const [productsLoading, setProductsLoading] = useState(true);
+  const [products, setProducts] = useState<Product[]>(initialProducts || (localProducts as Product[]));
+  const [productsLoading, setProductsLoading] = useState(false);
   const [productsError, setProductsError] = useState("");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
@@ -238,10 +247,6 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
 
   useEffect(() => {
     let active = true;
-    api.catalog.all()
-      .then((items) => { if (active) setProducts(items); })
-      .catch((reason: unknown) => { if (active) setProductsError(messageOf(reason)); })
-      .finally(() => { if (active) setProductsLoading(false); });
     const token = window.sessionStorage.getItem("daftarak_token");
     if (token) {
       api.auth.me()
@@ -551,9 +556,9 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
           </div>
         </section>
         <section className="benefit-grid" aria-label="ویژگی‌های دفترک">
-          <article className="benefit-card"><span className="benefit-icon">▤</span><div><strong>اطلاعات واقعی کالا</strong><p>فهرست و جزئیات محصولات از API فروشگاه دریافت می‌شود.</p></div></article>
-          <article className="benefit-card"><span className="benefit-icon benefit-accent">✓</span><div><strong>بررسی سبد در سرور</strong><p>موجودی و مبلغ هنگام تغییر سبد و ثبت سفارش دوباره بررسی می‌شود.</p></div></article>
-          <article className="benefit-card"><span className="benefit-icon">↗</span><div><strong>پرداخت از مسیر درگاه</strong><p>نتیجه پرداخت از سرور خوانده می‌شود و موفقیت ساختگی نداریم.</p></div></article>
+          <article className="benefit-card"><span className="benefit-icon">▤</span><div><strong>اطلاعات کامل کالاها</strong><p>فهرست، دسته‌بندی‌ها و جزئیات ۴۰ محصول کاملاً در فرانت‌اند موجود است.</p></div></article>
+          <article className="benefit-card"><span className="benefit-icon benefit-accent">✓</span><div><strong>جست‌وجوی مستقل</strong><p>فیلتر، مرتب‌سازی و جست‌وجو بدون اتصال به پایگاه‌داده یا سرویس بک‌اند انجام می‌شود.</p></div></article>
+          <article className="benefit-card"><span className="benefit-icon">↗</span><div><strong>فروشگاه کاملاً محلی</strong><p>نمایش محصولات و تصاویر بدون نیاز به اینترنت یا سرور Django کار می‌کند.</p></div></article>
         </section>
         <section className="page-section"><div className="section-title"><div><p className="eyebrow">انتخاب دفترک</p><h2>برای میز کار و خیال‌پردازی</h2></div><Link href="/catalog" className="text-link">همه‌ی کالاها ←</Link></div>{productGrid(products.slice(0, 4))}</section>
         <section className="paper-band"><div className="paper-band-copy"><span className="washi">پالت کاغذ و جوهر</span><h2>میز کار مرتب، ذهن آرام‌تر برای نوشتن و برنامه‌ریزی</h2><p>از نوشت‌افزارهای موجود در فروشگاه، ابزار مناسب میز کارت را پیدا کن.</p><Link href="/catalog" className="button button-primary">ورود به فروشگاه</Link></div><div className="paper-note"><p className="eyebrow">یادداشت روز</p><strong>«هر ایده خوب با یک صفحه تمیز و یک قلم مطمئن شروع می‌شود.»</strong><span>● <i>●</i> ◦</span></div></section>
@@ -564,7 +569,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
     const title = queryRoute ? "نتایج جست‌وجو" : "همه‌ی نوشت‌افزارها";
     content = <section className="page-section">{pageTitle(title, queryRoute ? `جست‌وجو برای «${query}»` : "از میان محصولات فروشگاه انتخاب کنید.")}<div className="catalog-tools">{searchBox(true)}<select value={categoryId} onChange={(event) => { setCategoryId(Number(event.target.value)); setCatalogPage(1); }} aria-label="فیلتر دسته‌بندی"><option value={0}>همه‌ی دسته‌ها</option>{allCategories.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select><select value={catalogSort} onChange={(event) => { setCatalogSort(event.target.value); setCatalogPage(1); }} aria-label="مرتب‌سازی کالاها"><option value="default">ترتیب پیش‌فرض</option><option value="price_asc">ارزان‌ترین</option><option value="price_desc">گران‌ترین</option><option value="name">نام (الفبا)</option></select></div>{normalizedQuery.length === 1 && <Notice>برای جست‌وجوی زنده، دست‌کم دو نویسه بنویسید.</Notice>}<p className="result-count">{visibleProducts.length.toLocaleString("fa-IR")} کالا</p>{productGrid(pageProducts)}{pageCount > 1 && <nav className="pagination" aria-label="صفحه‌بندی محصولات"><button className="button button-quiet" disabled={catalogPage <= 1} onClick={() => setCatalogPage((page) => page - 1)}>قبلی</button><span>{catalogPage.toLocaleString("fa-IR")} / {pageCount.toLocaleString("fa-IR")}</span><button className="button button-quiet" disabled={catalogPage >= pageCount} onClick={() => setCatalogPage((page) => page + 1)}>بعدی</button></nav>}</section>;
   } else if (root === "categories") {
-    content = <section className="page-section">{pageTitle("دسته‌بندی‌های دفترک", "کالاها بر اساس دسته‌بندی ثبت‌شده در سرور.")}<CategoryTiles categories={allCategories} go={go} /></section>;
+    content = <section className="page-section">{pageTitle("دسته‌بندی‌های دفترک", "کالاها بر اساس ۶ دسته‌بندی نمونه.")}<CategoryTiles categories={allCategories} go={go} /></section>;
   } else if (root === "products" && productId) {
     content = (
       <section className="page-section">
@@ -635,6 +640,17 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
     content = <section className="page-section">{pageTitle(`سفارش شماره ${orderId}`)}{error && <Notice tone="error">{error}</Notice>}{!user ? <Notice tone="warning">برای دیدن سفارش <Link href="/login">وارد شوید</Link>.</Notice> : order ? <OrderDetail order={order} busy={busy} cancel={() => cancelOrder(order)} pay={() => startPayment(order)} /> : !error && <div className="empty-panel">در حال دریافت سفارش…</div>}</section>;
   } else if (paymentId) {
     content = <section className="page-section">{pageTitle(`وضعیت پرداخت ${paymentId}`)}{error && <Notice tone="error">{error}</Notice>}{!user ? <Notice tone="warning">برای دیدن وضعیت پرداخت <Link href="/login">وارد شوید</Link>.</Notice> : payment ? <div className="checkout-card"><StatusBadge status={payment.status} /><p>شناسه سفارش: {payment.order_id.toLocaleString("fa-IR")}</p><p>مبلغ: <Price rial={payment.amount_irr} /></p><p className="caption">وضعیت از API سرور خوانده شده است. تأیید پرداخت فقط از طریق callback اعتبارسنجی‌شده‌ی درگاه انجام می‌شود.</p>{payment.checkout_url && <a className="button button-primary" href={payment.checkout_url} target="_blank" rel="noreferrer">رفتن به درگاه پرداخت</a>}</div> : !error && <div className="empty-panel">در حال دریافت وضعیت پرداخت…</div>}</section>;
+  } else if (root === "admin" && (!user || !user.is_staff)) {
+    content = (
+      <section className="page-section">
+        {pageTitle("دسترسی مدیریتی")}
+        <Notice tone="warning">
+          {!user
+            ? <>برای ورود به پنل مدیریت <Link href="/login">وارد حساب خود شوید</Link>.</>
+            : "این بخش فقط برای حساب‌های مدیر فروشگاه قابل استفاده است."}
+        </Notice>
+      </section>
+    );
   } else if (root === "admin" && segments[1] === "reports") {
     content = <section className="page-section">{pageTitle("گزارش فروش", "گزارش واقعی API برای حساب‌های مدیر.")}{error && <Notice tone="error">{error}</Notice>}{!user ? <Notice tone="warning">برای مشاهده‌ی گزارش فروش <Link href="/login">وارد شوید</Link>.</Notice> : report ? <><div className="metric-grid"><Metric label="سفارش‌های پرداخت‌شده" value={report.paid_order_count.toLocaleString("fa-IR")} /><Metric label="درآمد فروش" value={`${toman(report.revenue_irr)} تومان`} /><Metric label="واحد فروخته‌شده" value={report.sold_units.toLocaleString("fa-IR")} /><Metric label="نیازمند تطبیق مالی" value={report.reconciliation_required_count.toLocaleString("fa-IR")} /></div><h2 className="subheading">محصولات پرفروش</h2><div className="table-wrap"><table><thead><tr><th>کالا</th><th>تعداد</th><th>فروش</th></tr></thead><tbody>{report.top_products.map((item) => <tr key={item.product_id}><td>{item.product_name}</td><td>{item.quantity.toLocaleString("fa-IR")}</td><td><Price rial={item.revenue_irr} /></td></tr>)}</tbody></table></div></> : !error && <div className="empty-panel">در حال دریافت گزارش…</div>}</section>;
   } else if (root === "admin" && segments[1] === "inventory") {
@@ -745,7 +761,7 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
           </div>
         ) : content}
       </main>
-      <footer className="site-footer"><div><Link className="brand brand-light" href="/"><span className="brand-icon">د</span><span>دفترک<small>نوشت‌افزار برای فکرهای تازه</small></span></Link><p>کاغذ، جوهر و کمی خیال.</p></div><div className="footer-links"><Link href="/catalog">محصولات</Link><Link href="/account/orders">سفارش‌های من</Link><Link href="/admin">مدیریت</Link></div><small>© دفترک · قیمت‌ها از API خوانده می‌شوند و به تومان نمایش داده می‌شوند.</small></footer>
+      <footer className="site-footer"><div><Link className="brand brand-light" href="/"><span className="brand-icon">د</span><span>دفترک<small>نوشت‌افزار برای فکرهای تازه</small></span></Link><p>کاغذ، جوهر و کمی خیال.</p></div><div className="footer-links"><Link href="/catalog">محصولات</Link><Link href="/account/orders">سفارش‌های من</Link><Link href="/admin">مدیریت</Link></div><small>© دفترک · کاتالوگ ۴۰ محصولی کاملاً محلی.</small></footer>
       <div className="fly-layer" aria-hidden="true">
         {flyItems.map((item) => (
           <div

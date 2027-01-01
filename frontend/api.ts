@@ -10,6 +10,7 @@ import type {
   StockItem,
   User,
 } from "./types";
+import { localProducts } from "./catalog.local";
 
 const configuredBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL?.trim().replace(/\/+$/, "");
 const baseUrl = configuredBaseUrl || (process.env.NODE_ENV === "development" ? "http://127.0.0.1:8000" : "");
@@ -106,20 +107,25 @@ export const api = {
   },
   catalog: {
     page: (page = 1, categoryId?: number) => {
-      const query = new URLSearchParams({ page: String(page), page_size: "100" });
-      if (categoryId !== undefined) query.set("category_id", String(categoryId));
-      return request<Page<Product>>(`catalog/products?${query}`);
+      const pageSize = 100;
+      const filtered = categoryId
+        ? localProducts.filter((product) => product.category.id === categoryId)
+        : localProducts;
+      const offset = (page - 1) * pageSize;
+      return Promise.resolve({
+        count: filtered.length,
+        page,
+        page_size: pageSize,
+        results: filtered.slice(offset, offset + pageSize),
+      } as Page<Product>);
     },
-    all: async () => {
-      const first = await api.catalog.page(1);
-      const pages = await Promise.all(
-        Array.from({ length: Math.max(0, Math.ceil(first.count / first.page_size) - 1) }, (_, index) =>
-          api.catalog.page(index + 2),
-        ),
-      );
-      return [first, ...pages].flatMap((page) => page.results);
+    all: async () => localProducts as Product[],
+    product: (id: number) => {
+      const product = localProducts.find((item) => item.id === id);
+      return product
+        ? Promise.resolve(product as Product)
+        : Promise.reject(new ApiError("کالا پیدا نشد.", 404, "not_found"));
     },
-    product: (id: number) => request<Product>(`catalog/products/${id}`),
   },
   cart: {
     get: () => request<Cart>("cart"),
