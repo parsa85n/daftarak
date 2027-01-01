@@ -126,6 +126,9 @@ function ProductCard({
             <ProductArt category={product.category.name} />
           </Link>
           <span className="image-stamp">{product.category.name}</span>
+          {product.sku.startsWith("SMP-DF-") && product.description.startsWith("نمونهٔ نمایشی؛") && (
+            <span className="sample-stamp">نمونه نمایشی</span>
+          )}
           <button type="button" className="quickview-trigger" onClick={() => onQuickView(product)}>
             نمای سریع
           </button>
@@ -133,10 +136,13 @@ function ProductCard({
         <div className="product-info">
           <p className="eyebrow">{product.category.name}</p>
           <Link href={`/products/${product.id}`} className="product-title">{product.name}</Link>
+          <p className={`stock-copy${product.in_stock ? "" : " is-out"}`} aria-label="وضعیت موجودی">
+            {product.in_stock ? "موجود" : "ناموجود"}
+          </p>
           <div className="product-bottom">
             <Price rial={product.price_irr} />
-            <button className={`icon-button${added ? " is-added" : ""}`} onClick={() => void handleAdd()} disabled={adding} aria-label={`افزودن ${product.name} به سبد`}>
-              {added ? "✓" : adding ? "…" : "+"}
+            <button className={`icon-button${added ? " is-added" : ""}`} onClick={() => void handleAdd()} disabled={adding || !product.in_stock} aria-label={`افزودن ${product.name} به سبد`}>
+              {!product.in_stock ? "−" : added ? "✓" : adding ? "…" : "+"}
             </button>
           </div>
         </div>
@@ -560,7 +566,55 @@ export default function Storefront({ initialQuery, initialCategory }: { initialQ
   } else if (root === "categories") {
     content = <section className="page-section">{pageTitle("دسته‌بندی‌های دفترک", "کالاها بر اساس دسته‌بندی ثبت‌شده در سرور.")}<CategoryTiles categories={allCategories} go={go} /></section>;
   } else if (root === "products" && productId) {
-    content = <section className="page-section">{error && <Notice tone="error">{error}</Notice>}{product ? <><div className="product-detail"><div ref={productVisualRef} className="detail-art"><ProductArt category={product.category.name} className="stationery" /></div><div><p className="eyebrow">{product.category.name} · {product.sku}</p><h1>{product.name}</h1><p className="detail-copy">{product.description || "توضیحی برای این کالا ثبت نشده است."}</p><Price rial={product.price_irr} /><p className="caption">قیمت نمایش‌داده‌شده به تومان است؛ مبلغ API بر حسب ریال دریافت می‌شود.</p><button className="button button-primary" disabled={busy} onClick={() => void addToCart(product.id, productVisualRef.current, product.category.name)}>{busy ? "در حال ثبت…" : "افزودن به سبد خرید"}</button></div></div><div className="detail-foot"><span>دسته‌بندی: {product.category.name}</span><span>شناسه کالا: {product.id}</span></div></> : !error && <div className="empty-panel">در حال دریافت اطلاعات کالا…</div>}</section>;
+    content = (
+      <section className="page-section">
+        {error && <Notice tone="error">{error}</Notice>}
+        {product ? (
+          <>
+            <div className="product-detail">
+              <div ref={productVisualRef} className="detail-art">
+                <ProductArt category={product.category.name} className="stationery" />
+              </div>
+              <div>
+                <p className="eyebrow">{product.category.name} · {product.sku}</p>
+                <h1>{product.name}</h1>
+                <p className="detail-copy">
+                  {product.description || "توضیحی برای این کالا ثبت نشده است."}
+                </p>
+                <p className={`stock-copy${product.in_stock ? "" : " is-out"}`}>
+                  {product.in_stock ? "موجود" : "ناموجود"}
+                </p>
+                <Price rial={product.price_irr} />
+                <p className="caption">
+                  قیمت نمایش‌داده‌شده به تومان است؛ مبلغ API بر حسب ریال دریافت می‌شود.
+                </p>
+                <button
+                  className="button button-primary"
+                  disabled={busy || !product.in_stock}
+                  onClick={() => void addToCart(
+                    product.id,
+                    productVisualRef.current,
+                    product.category.name,
+                  )}
+                >
+                  {!product.in_stock
+                    ? "ناموجود"
+                    : busy
+                      ? "در حال ثبت…"
+                      : "افزودن به سبد خرید"}
+                </button>
+              </div>
+            </div>
+            <div className="detail-foot">
+              <span>دسته‌بندی: {product.category.name}</span>
+              <span>شناسه کالا: {product.id}</span>
+            </div>
+          </>
+        ) : !error ? (
+          <div className="empty-panel">در حال دریافت اطلاعات کالا…</div>
+        ) : null}
+      </section>
+    );
   } else if (root === "login") {
     content = <AuthForm mode="login" title="خوش برگشتی!" subtitle="با نام کاربری خود وارد دفترک شو." submitLabel="ورود به حساب" onSubmit={submitLogin} error={formError} message={formMessage} busy={busy} fields={[{ name: "username", label: "نام کاربری", autoComplete: "username" }, { name: "password", label: "گذرواژه", type: "password", autoComplete: "current-password" }]} footer={<>حساب نداری؟ <Link href="/register">ثبت‌نام کن</Link></>} />;
   } else if (root === "register") {

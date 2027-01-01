@@ -126,8 +126,8 @@ def validate_query_params(request, allowed):
         )
 
 
-def paginated_response(request, queryset, serializer, *, page_size=20):
-    validate_query_params(request, {"page", "page_size"})
+def paginated_response(request, queryset, serializer, *, page_size=20, extra_query_params=()):
+    validate_query_params(request, {"page", "page_size", *extra_query_params})
     page_number = query_value(request, "page", default=1)
     page_size = query_value(request, "page_size", default=page_size, maximum=100)
     paginator = Paginator(queryset, page_size)

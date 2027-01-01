@@ -21,6 +21,7 @@ export interface Product {
   description: string;
   price_irr: number;
   category: Category;
+  in_stock: boolean;
 }
 
 export interface Page<T> {

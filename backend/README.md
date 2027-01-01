@@ -7,8 +7,30 @@ Install the pinned packages from this directory and export the values in
 python manage.py makemigrations
 python manage.py migrate
 python manage.py createsuperuser
-python -m catalog.seed_demo
 python manage.py runserver 0.0.0.0:8000
+```
+
+For an optional, repeatable demonstration catalog, use the
+`import_sample_catalog` management command instead of the legacy seed script:
+
+```sh
+python manage.py import_sample_catalog
+```
+
+It creates six categories and 40 clearly labeled sample products, with stock
+records for products it creates. Existing category names and product SKUs are
+never updated or deleted; a previously existing SKU is left untouched. This
+command is not part of Docker startup or deployment. Run it only against a
+database where demonstration inventory is explicitly wanted; it is not a
+source of real store inventory.
+
+Run the catalog tests using an isolated in-memory SQLite database (provide
+local-only settings values because the base settings validate their presence):
+
+```sh
+SECRET_KEY=local-test-only \
+DATABASE_URL=postgresql://local:local@127.0.0.1:5432/unused \
+python manage.py test catalog --settings=config.test
 ```
 
 For production, Liara deploys this directory as a separate backend service using

@@ -74,15 +74,16 @@ export default function QuickViewModal({
           <p className="eyebrow">{product.category.name}</p>
           <h2>{product.name}</h2>
           <p className="quickview-description">{product.description || "توضیحی برای این کالا ثبت نشده است."}</p>
+          <p className={`stock-copy${product.in_stock ? "" : " is-out"}`}>{product.in_stock ? "موجود" : "ناموجود"}</p>
           <Price rial={product.price_irr} />
           <div className="quickview-actions">
             <div className="quantity" aria-label="تعداد">
-              <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={quantity <= 1} aria-label="کاهش تعداد">−</button>
+              <button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} disabled={!product.in_stock || quantity <= 1} aria-label="کاهش تعداد">−</button>
               <span>{quantity.toLocaleString("fa-IR")}</span>
-              <button type="button" onClick={() => setQuantity((value) => value + 1)} aria-label="افزایش تعداد">+</button>
+              <button type="button" onClick={() => setQuantity((value) => value + 1)} disabled={!product.in_stock} aria-label="افزایش تعداد">+</button>
             </div>
-            <button type="button" className={`button button-primary quickview-add ${added ? "is-added" : ""}`} onClick={() => void addItem()} disabled={adding}>
-              {added ? "اضافه شد" : adding ? "در حال افزودن…" : "افزودن به سبد"}
+            <button type="button" className={`button button-primary quickview-add ${added ? "is-added" : ""}`} onClick={() => void addItem()} disabled={adding || !product.in_stock}>
+              {!product.in_stock ? "ناموجود" : added ? "اضافه شد" : adding ? "در حال افزودن…" : "افزودن به سبد"}
             </button>
           </div>
           <button type="button" className="quickview-details" onClick={() => { onClose(); onOpen(product.id); }}>
